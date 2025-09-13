@@ -50,3 +50,6 @@ make test
 - RISC-V 處理器（模擬器或實際硬體）
 - 最小 32KB RAM
 - 時鐘頻率：1MHz - 100MHz
+
+## 參考文獻
+- S. Chopra, *Statistical and Quantum Optics*
