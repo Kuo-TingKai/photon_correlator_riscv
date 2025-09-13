@@ -1,0 +1,511 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>RISC-V Photon Correlator - 電路視覺化</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            margin: 20px;
+            background-color: #f5f5f5;
+        }
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            background-color: white;
+            padding: 20px;
+            border-radius: 10px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+        h1 {
+            color: #333;
+            text-align: center;
+            border-bottom: 3px solid #007acc;
+            padding-bottom: 10px;
+        }
+        h2 {
+            color: #007acc;
+            margin-top: 30px;
+            border-left: 4px solid #007acc;
+            padding-left: 10px;
+        }
+        .diagram-container {
+            margin: 20px 0;
+            padding: 20px;
+            border: 1px solid #ddd;
+            border-radius: 5px;
+            background-color: #fafafa;
+        }
+        .mermaid {
+            text-align: center;
+        }
+        .ascii-diagram {
+            font-family: 'Courier New', monospace;
+            font-size: 12px;
+            line-height: 1.2;
+            white-space: pre;
+            background-color: #000;
+            color: #00ff00;
+            padding: 20px;
+            border-radius: 5px;
+            overflow-x: auto;
+        }
+        .svg-container {
+            text-align: center;
+            margin: 20px 0;
+        }
+        .table-container {
+            overflow-x: auto;
+            margin: 20px 0;
+        }
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin: 20px 0;
+        }
+        th, td {
+            border: 1px solid #ddd;
+            padding: 8px;
+            text-align: left;
+        }
+        th {
+            background-color: #007acc;
+            color: white;
+        }
+        tr:nth-child(even) {
+            background-color: #f2f2f2;
+        }
+        .code-block {
+            background-color: #f4f4f4;
+            border: 1px solid #ddd;
+            border-radius: 5px;
+            padding: 15px;
+            font-family: 'Courier New', monospace;
+            font-size: 14px;
+            overflow-x: auto;
+        }
+        .highlight {
+            background-color: #fff3cd;
+            padding: 2px 4px;
+            border-radius: 3px;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>RISC-V Photon Correlator - 電路架構視覺化</h1>
+        
+        <h2>1. 整體系統架構圖</h2>
+        <div class="diagram-container">
+            <div class="mermaid">
+                graph TB
+                    subgraph "Input Section"
+                        PMT[PMT Input<br/>光電倍增管輸入]
+                        START[Start Signal<br/>開始信號]
+                        CLK_SEL[Clock Select<br/>時鐘選擇]
+                    end
+                    
+                    subgraph "Clock Generation"
+                        CLK_GEN[Clock Generator<br/>時鐘產生器]
+                        CLK_1KHZ[1 kHz]
+                        CLK_10KHZ[10 kHz]
+                        CLK_100KHZ[100 kHz]
+                        CLK_1MHZ[1 MHz]
+                    end
+                    
+                    subgraph "Control Logic"
+                        CTRL[Control Unit<br/>控制單元]
+                        STATE[State Machine<br/>狀態機]
+                        TIMING[Timing Control<br/>時序控制]
+                    end
+                    
+                    subgraph "Data Processing"
+                        SHIFT_REG[Shift Register<br/>移位暫存器<br/>64-bit Delay Line]
+                        BCD_CNT[BCD Counters<br/>BCD計數器<br/>6個計數器]
+                        BIN_CNT[Binary Counters<br/>二進位計數器<br/>16通道]
+                    end
+                    
+                    subgraph "Correlation Logic"
+                        CORR[Correlation Engine<br/>相關計算引擎]
+                        AND_GATES[AND Gates<br/>AND閘]
+                        MUX[Multiplexer<br/>多工器]
+                    end
+                    
+                    subgraph "Output Interface"
+                        RAM[RAM<br/>1024 x 1]
+                        PORT_B[Port B<br/>8085介面]
+                        DISPLAY[Display<br/>顯示器]
+                    end
+                    
+                    PMT --> SHIFT_REG
+                    START --> CTRL
+                    CLK_SEL --> CLK_GEN
+                    CLK_GEN --> CLK_1KHZ
+                    CLK_GEN --> CLK_10KHZ
+                    CLK_GEN --> CLK_100KHZ
+                    CLK_GEN --> CLK_1MHZ
+                    
+                    CTRL --> STATE
+                    CTRL --> TIMING
+                    TIMING --> SHIFT_REG
+                    TIMING --> BCD_CNT
+                    TIMING --> BIN_CNT
+                    
+                    SHIFT_REG --> BCD_CNT
+                    SHIFT_REG --> BIN_CNT
+                    SHIFT_REG --> AND_GATES
+                    
+                    BCD_CNT --> CORR
+                    BIN_CNT --> CORR
+                    AND_GATES --> CORR
+                    
+                    CORR --> MUX
+                    MUX --> RAM
+                    MUX --> PORT_B
+                    MUX --> DISPLAY
+            </div>
+        </div>
+
+        <h2>2. 軟體架構對應圖</h2>
+        <div class="diagram-container">
+            <div class="mermaid">
+                graph TB
+                    subgraph "Application Layer"
+                        MAIN[main.c<br/>主程式]
+                        INTERACTIVE[Interactive Mode<br/>互動模式]
+                        SIMULATION[Simulation Mode<br/>模擬模式]
+                        TEST[Test Mode<br/>測試模式]
+                    end
+                    
+                    subgraph "Core Modules"
+                        CORRELATOR[correlator_core.c/h<br/>相關器核心]
+                        SHIFT_REG[shift_register.c/h<br/>移位暫存器]
+                        COUNTERS[counters.c/h<br/>計數器]
+                        CONTROL[control_logic.c/h<br/>控制邏輯]
+                    end
+                    
+                    subgraph "Hardware Abstraction"
+                        RISC_HEADERS[riscv_headers.h<br/>RISC-V標頭]
+                        MMIO[Memory Mapped I/O<br/>記憶體映射I/O]
+                        CLOCK_DEF[Clock Definitions<br/>時鐘定義]
+                    end
+                    
+                    subgraph "Test Framework"
+                        TEST_SUITE[test_correlator.c<br/>測試套件]
+                        TEST_VECTORS[test_vectors.h<br/>測試向量]
+                        EXAMPLES[examples/<br/>範例程式]
+                    end
+                    
+                    MAIN --> CORRELATOR
+                    MAIN --> CONTROL
+                    INTERACTIVE --> MAIN
+                    SIMULATION --> MAIN
+                    TEST --> MAIN
+                    
+                    CORRELATOR --> SHIFT_REG
+                    CORRELATOR --> COUNTERS
+                    CONTROL --> CORRELATOR
+                    
+                    SHIFT_REG --> RISC_HEADERS
+                    COUNTERS --> RISC_HEADERS
+                    CONTROL --> RISC_HEADERS
+                    CORRELATOR --> RISC_HEADERS
+                    
+                    RISC_HEADERS --> MMIO
+                    RISC_HEADERS --> CLOCK_DEF
+                    
+                    TEST_SUITE --> CORRELATOR
+                    TEST_SUITE --> SHIFT_REG
+                    TEST_SUITE --> COUNTERS
+                    TEST_SUITE --> CONTROL
+                    TEST_VECTORS --> TEST_SUITE
+                    EXAMPLES --> CORRELATOR
+            </div>
+        </div>
+
+        <h2>3. 硬體電路與軟體實現對應表</h2>
+        <div class="table-container">
+            <table>
+                <thead>
+                    <tr>
+                        <th>硬體組件</th>
+                        <th>軟體實現</th>
+                        <th>檔案位置</th>
+                        <th>功能描述</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td><strong>PMT Input</strong></td>
+                        <td><code>correlator.pmt_input</code></td>
+                        <td><code>correlator_core.c</code></td>
+                        <td>光電倍增管輸入信號</td>
+                    </tr>
+                    <tr>
+                        <td><strong>Start Signal</strong></td>
+                        <td><code>correlator.start_signal</code></td>
+                        <td><code>correlator_core.c</code></td>
+                        <td>開始信號</td>
+                    </tr>
+                    <tr>
+                        <td><strong>Clock Select</strong></td>
+                        <td><code>correlator.clock_freq</code></td>
+                        <td><code>correlator_core.c</code></td>
+                        <td>時鐘頻率選擇</td>
+                    </tr>
+                    <tr>
+                        <td><strong>Shift Register</strong></td>
+                        <td><code>shift_register_t</code></td>
+                        <td><code>shift_register.c/h</code></td>
+                        <td>64位延遲線</td>
+                    </tr>
+                    <tr>
+                        <td><strong>BCD Counter 1-6</strong></td>
+                        <td><code>bcd_counter_t</code></td>
+                        <td><code>counters.c/h</code></td>
+                        <td>6個BCD計數器</td>
+                    </tr>
+                    <tr>
+                        <td><strong>Binary Counters</strong></td>
+                        <td><code>binary_counter_t</code></td>
+                        <td><code>counters.c/h</code></td>
+                        <td>16通道二進位計數器</td>
+                    </tr>
+                    <tr>
+                        <td><strong>AND Gates</strong></td>
+                        <td><code>correlator_calculate_correlation()</code></td>
+                        <td><code>correlator_core.c</code></td>
+                        <td>相關計算邏輯</td>
+                    </tr>
+                    <tr>
+                        <td><strong>Multiplexer</strong></td>
+                        <td><code>correlator_interface_to_8085()</code></td>
+                        <td><code>correlator_core.c</code></td>
+                        <td>多工器邏輯</td>
+                    </tr>
+                    <tr>
+                        <td><strong>RAM (1024x1)</strong></td>
+                        <td><code>correlator.correlation_data[]</code></td>
+                        <td><code>correlator_core.c</code></td>
+                        <td>相關數據存儲</td>
+                    </tr>
+                    <tr>
+                        <td><strong>Control Unit</strong></td>
+                        <td><code>control_unit_t</code></td>
+                        <td><code>control_logic.c/h</code></td>
+                        <td>時序控制單元</td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+
+        <h2>4. 數據流圖</h2>
+        <div class="diagram-container">
+            <div class="mermaid">
+                flowchart LR
+                    subgraph "Input Stage"
+                        A[PMT Signal] --> B[Start Signal]
+                        B --> C[Clock Selection]
+                    end
+                    
+                    subgraph "Processing Stage"
+                        C --> D[Shift Register<br/>Delay Line]
+                        D --> E[BCD Counters]
+                        D --> F[Binary Counters]
+                        E --> G[Correlation Logic]
+                        F --> G
+                    end
+                    
+                    subgraph "Output Stage"
+                        G --> H[Multiplexer]
+                        H --> I[RAM Storage]
+                        H --> J[Port B Interface]
+                        H --> K[Display Output]
+                    end
+                    
+                    subgraph "Control Stage"
+                        L[Control Unit] --> D
+                        L --> E
+                        L --> F
+                        L --> G
+                    end
+            </div>
+        </div>
+
+        <h2>5. 時序圖</h2>
+        <div class="diagram-container">
+            <div class="mermaid">
+                sequenceDiagram
+                    participant PMT as PMT Input
+                    participant START as Start Signal
+                    participant CLK as Clock
+                    participant SHIFT as Shift Register
+                    participant BCD as BCD Counters
+                    participant CORR as Correlation
+                    
+                    PMT->>START: Photon Detection
+                    START->>CLK: Start Signal
+                    CLK->>SHIFT: Clock Pulse
+                    SHIFT->>BCD: Shift Data
+                    BCD->>CORR: Count Values
+                    CORR->>CORR: Calculate Correlation
+                    
+                    loop Every Clock Cycle
+                        PMT->>SHIFT: New Data
+                        SHIFT->>BCD: Update Counters
+                        BCD->>CORR: Update Correlation
+                    end
+            </div>
+        </div>
+
+        <h2>6. 狀態機圖</h2>
+        <div class="diagram-container">
+            <div class="mermaid">
+                stateDiagram-v2
+                    [*] --> IDLE
+                    IDLE --> START : Start Signal
+                    START --> RUNNING : 100µs Delay
+                    RUNNING --> DELAY : Process Data
+                    DELAY --> READ : Delay Complete
+                    READ --> RUNNING : Read Complete
+                    RUNNING --> STOP : Stop Signal
+                    STOP --> IDLE : Reset Signal
+                    IDLE --> ERROR : Invalid State
+                    ERROR --> IDLE : Reset Signal
+            </div>
+        </div>
+
+        <h2>7. ASCII 電路圖</h2>
+        <div class="diagram-container">
+            <div class="ascii-diagram">
+RISC-V Photon Correlator - ASCII Circuit Diagram
+================================================
+
+Overall System Architecture:
+============================
+
+    PMT Input ──┐
+                │
+    Start ──────┼─── AND ──── FF ──── NOR ──── Clear
+                │
+    Clock ──────┘
+                │
+                ▼
+    ┌─────────────────────────────────────────────────────────┐
+    │                Control Unit                             │
+    │  ┌─────────┐  ┌─────────┐  ┌─────────┐  ┌─────────┐   │
+    │  │ 1 kHz   │  │ 10 kHz  │  │100 kHz  │  │ 1 MHz   │   │
+    │  └─────────┘  └─────────┘  └─────────┘  └─────────┘   │
+    └─────────────────────────────────────────────────────────┘
+                │
+                ▼
+    ┌─────────────────────────────────────────────────────────┐
+    │              Shift Register (64-bit)                   │
+    │  ┌─┐ ┌─┐ ┌─┐ ┌─┐ ┌─┐ ┌─┐ ┌─┐ ┌─┐ ┌─┐ ┌─┐ ┌─┐ ┌─┐ ┌─┐ ┌─┐ │
+    │  │0│ │1│ │2│ │3│ │4│ │5│ │6│ │7│ │8│ │9│ │A│ │B│ │C│ │D│ │
+    │  └─┘ └─┘ └─┘ └─┘ └─┘ └─┘ └─┘ └─┘ └─┘ └─┘ └─┘ └─┘ └─┘ └─┘ │
+    └─────────────────────────────────────────────────────────┘
+                │
+                ▼
+    ┌─────────────────────────────────────────────────────────┐
+    │                BCD Counters                            │
+    │  ┌─────────┐  ┌─────────┐  ┌─────────┐  ┌─────────┐   │
+    │  │BCD Cnt1 │  │BCD Cnt2 │  │BCD Cnt3 │  │BCD Cnt4 │   │
+    │  └─────────┘  └─────────┘  └─────────┘  └─────────┘   │
+    │  ┌─────────┐  ┌─────────┐                             │
+    │  │BCD Cnt5 │  │BCD Cnt6 │                             │
+    │  └─────────┘  └─────────┘                             │
+    └─────────────────────────────────────────────────────────┘
+                │
+                ▼
+    ┌─────────────────────────────────────────────────────────┐
+    │              Binary Counters (16 channels)             │
+    │  ┌─┐ ┌─┐ ┌─┐ ┌─┐ ┌─┐ ┌─┐ ┌─┐ ┌─┐ ┌─┐ ┌─┐ ┌─┐ ┌─┐ ┌─┐ ┌─┐ ┌─┐ ┌─┐ │
+    │  │0│ │1│ │2│ │3│ │4│ │5│ │6│ │7│ │8│ │9│ │A│ │B│ │C│ │D│ │E│ │F│ │
+    │  └─┘ └─┘ └─┘ └─┘ └─┘ └─┘ └─┘ └─┘ └─┘ └─┘ └─┘ └─┘ └─┘ └─┘ └─┘ └─┘ │
+    └─────────────────────────────────────────────────────────┘
+                │
+                ▼
+    ┌─────────────────────────────────────────────────────────┐
+    │              Correlation Logic                         │
+    │  ┌─────────┐  ┌─────────┐  ┌─────────┐  ┌─────────┐   │
+    │  │AND Gate │  │AND Gate │  │AND Gate │  │AND Gate │   │
+    │  │   0     │  │   1     │  │   2     │  │   3     │   │
+    │  └─────────┘  └─────────┘  └─────────┘  └─────────┘   │
+    │  ┌─────────┐  ┌─────────┐  ┌─────────┐  ┌─────────┐   │
+    │  │AND Gate │  │AND Gate │  │AND Gate │  │AND Gate │   │
+    │  │   4     │  │   5     │  │   6     │  │   7     │   │
+    │  └─────────┘  └─────────┘  └─────────┘  └─────────┘   │
+    └─────────────────────────────────────────────────────────┘
+                │
+                ▼
+    ┌─────────────────────────────────────────────────────────┐
+    │                Output Interface                        │
+    │  ┌─────────┐  ┌─────────┐  ┌─────────┐  ┌─────────┐   │
+    │  │Multiplex│  │   RAM   │  │ Port B  │  │ Display │   │
+    │  │   er    │  │1024x1   │  │ 8085    │  │  Octal  │   │
+    │  └─────────┘  └─────────┘  └─────────┘  └─────────┘   │
+    └─────────────────────────────────────────────────────────┘
+            </div>
+        </div>
+
+        <h2>8. 使用說明</h2>
+        <div class="code-block">
+            <h3>建置和執行</h3>
+            <pre>
+# 建置專案
+make all
+
+# 執行測試
+make test
+
+# 執行模擬
+make sim
+
+# 互動模式
+make run
+
+# 或使用建置腳本
+./build.sh all
+            </pre>
+            
+            <h3>API 使用範例</h3>
+            <pre>
+#include "correlator_core.h"
+#include "control_logic.h"
+
+// 初始化相關器
+correlator_core_t correlator;
+correlator_init(&correlator);
+
+// 設定時鐘頻率
+correlator_set_clock_freq(&correlator, CLOCK_1MHZ);
+
+// 處理輸入信號
+correlator_process_input(&correlator, 1, 1); // PMT=1, Start=1
+
+// 讀取相關數據
+uint32_t data;
+correlator_read_data(&correlator, &data, 0); // 讀取通道 0
+            </pre>
+        </div>
+
+        <h2>9. 專案文件</h2>
+        <ul>
+            <li><a href="README.md">README.md</a> - 專案說明</li>
+            <li><a href="DOCUMENTATION.md">DOCUMENTATION.md</a> - 詳細技術文件</li>
+            <li><a href="PROJECT_SUMMARY.md">PROJECT_SUMMARY.md</a> - 專案總結</li>
+            <li><a href="circuit_diagrams.md">circuit_diagrams.md</a> - 電路圖集合</li>
+            <li><a href="implementation_mapping.md">implementation_mapping.md</a> - 實現對應</li>
+            <li><a href="ascii_circuit_diagram.txt">ascii_circuit_diagram.txt</a> - ASCII 電路圖</li>
+            <li><a href="circuit_diagram.svg">circuit_diagram.svg</a> - SVG 電路圖</li>
+        </ul>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/mermaid/dist/mermaid.min.js"></script>
+    <script>
+        mermaid.initialize({ startOnLoad: true });
+    </script>
+</body>
+</html>
